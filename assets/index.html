@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Mi Música</title>
+<style>
+:root{color-scheme:dark;--bg:#000;--surface:#141210;--line:#2a2623;--text:#f3eee8;--muted:#8f867d;--accent:#ff5a36;
+--body:system-ui,-apple-system,'Roboto','Segoe UI',sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:15px;line-height:1.4;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{height:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column}
+svg{display:block}
+
+.top{padding:20px 16px 12px;display:flex;flex-direction:column;gap:14px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{font-weight:900;font-size:34px;line-height:1;letter-spacing:-.03em}
+.count{color:var(--muted);font-size:13px;margin-top:6px;font-variant-numeric:tabular-nums}
+.add{background:var(--accent);color:#000;font-weight:700;padding:10px 16px;border-radius:999px;white-space:nowrap}
+.search{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 14px;-webkit-user-select:text;user-select:text}
+.search::placeholder{color:var(--muted)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tabs{display:flex;gap:6px}
+.tab{padding:7px 14px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font-weight:500}
+.tab[aria-pressed="true"]{background:var(--text);color:#000;border-color:var(--text);font-weight:700}
+.edit{color:var(--muted);padding:7px 4px;font-weight:500;font-size:13px}
+.edit[aria-pressed="true"]{color:var(--accent)}
+
+.list{flex:1;min-height:0;overflow-y:auto;padding:0 8px 12px;list-style:none}
+.row{display:flex;align-items:center;gap:4px;border-radius:12px}
+.row.on{background:var(--surface)}
+.song{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 8px;text-align:left}
+.num{width:22px;flex:none;color:var(--muted);font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+.info{min-width:0;flex:1}
+.title,.artist{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title{font-weight:700}
+.row.on .title{color:var(--accent)}
+.artist{color:var(--muted);font-size:13px}
+.dur{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;flex:none}
+.icon{width:44px;height:44px;flex:none;display:grid;place-items:center;color:var(--muted);border-radius:50%}
+.icon.fav{color:var(--accent)}
+.eq{display:none;gap:2px;align-items:flex-end;height:14px;justify-content:center}
+.row.on .eq{display:flex}
+.row.on .n{display:none}
+.eq i{width:3px;background:var(--accent);border-radius:1px;height:40%;transform-origin:bottom}
+.eq i:nth-child(2){animation-delay:.2s;height:100%}.eq i:nth-child(3){animation-delay:.4s;height:65%}
+.playing .eq i{animation:eq .9s ease-in-out infinite}
+@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.empty{padding:48px 24px;text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:10px;align-items:center}
+.empty b{font-size:22px;color:var(--text);font-weight:800}
+.empty span{max-width:34ch}
+.empty .add{margin-top:8px}
+
+.player{border-top:1px solid var(--line);background:var(--surface);padding:12px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.now{display:flex;align-items:center;gap:8px}
+.now .title{font-size:17px;font-weight:800}
+.seek{width:100%;height:22px;-webkit-appearance:none;appearance:none;background:transparent;--p:0%}
+.seek::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(to right,var(--accent) var(--p),var(--line) var(--p))}
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--text);margin-top:-5px}
+.times{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;margin-top:-6px}
+.ctrl{display:flex;align-items:center;justify-content:space-between}
+.ctrl .icon{color:var(--text)}
+.ctrl .mode{color:var(--muted);position:relative}
+.ctrl .mode[aria-pressed="true"]{color:var(--accent)}
+.badge{position:absolute;right:6px;top:6px;font-size:10px;font-weight:700}
+.play{width:60px;height:60px;border-radius:50%;background:var(--text);color:#000;display:grid;place-items:center;flex:none}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+  <div class="head">
+    <div>
+      <h1>Mi Música</h1>
+      <p class="count" id="count">0 canciones</p>
+    </div>
+    <button class="add" id="reload">Actualizar</button>
+  </div>
+  <input class="search" id="search" type="search" placeholder="Buscar canción o artista" autocomplete="off">
+  <div class="bar">
+    <div class="tabs">
+      <button class="tab" id="tab-all" aria-pressed="true">Todas</button>
+      <button class="tab" id="tab-fav" aria-pressed="false">Favoritas</button>
+    </div>
+    <button class="edit" id="short" aria-pressed="false">Ocultar audios cortos</button>
+  </div>
+</header>
+
+<ul class="list" id="list"></ul>
+
+<footer class="player">
+  <div class="now">
+    <div class="info">
+      <span class="title" id="np-title">Nada sonando</span>
+      <span class="artist" id="np-artist">Elige una canción de la lista</span>
+    </div>
+    <button class="icon" id="np-fav" aria-label="Agregar a favoritas" aria-pressed="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path id="np-heart" d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+  <input class="seek" id="seek" type="range" min="0" max="1000" value="0" aria-label="Avance de la canción">
+  <div class="times"><span id="t-cur">0:00</span><span id="t-dur">0:00</span></div>
+  <div class="ctrl">
+    <button class="icon mode" id="shuffle" aria-label="Aleatorio" aria-pressed="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.6 0 2.8-1 3.8-2.4M21 7h-3.5c-1.6 0-2.8 1-3.8 2.4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>
+    </button>
+    <button class="icon" id="prev" aria-label="Anterior">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2.2v14H6zM20 5.5v13L9.5 12z"/></svg>
+    </button>
+    <button class="play" id="play" aria-label="Reproducir">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path id="play-ico" d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="icon" id="next" aria-label="Siguiente">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM4 5.5v13L14.5 12z"/></svg>
+    </button>
+    <button class="icon mode" id="repeat" aria-label="Repetir" aria-pressed="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4"/></svg>
+      <span class="badge" id="repeat-badge"></span>
+    </button>
+  </div>
+</footer>
+</div>
+
+<script>
+var N = window.Native;
+var $ = function(s){ return document.querySelector(s); };
+var HEART = 'M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z';
+var ICO_PLAY = 'M8 5v14l11-7z', ICO_PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z';
+var songs = [], shown = [], favs = {}, view = 'all', q = '', hideShort = false;
+var shuffle = false, repeat = 0, dragging = false, granted = false;
+var st = {id: -1, pos: 0, dur: 0, playing: false, title: '', artist: ''};
+
+function loadPrefs(){
+  try{
+    var p = JSON.parse(localStorage.getItem('prefs') || '{}');
+    shuffle = !!p.shuffle; repeat = p.repeat || 0; hideShort = !!p.hideShort;
+    (JSON.parse(localStorage.getItem('favs') || '[]')).forEach(function(id){ favs[id] = true; });
+  }catch(e){}
+}
+function savePrefs(){
+  try{
+    localStorage.setItem('prefs', JSON.stringify({shuffle: shuffle, repeat: repeat, hideShort: hideShort}));
+    localStorage.setItem('favs', JSON.stringify(Object.keys(favs).map(Number)));
+  }catch(e){}
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function fmt(ms){ var s = Math.max(0, Math.floor((ms || 0) / 1000)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+function loadSongs(){
+  granted = false;
+  try{ granted = N.hasPermission(); }catch(e){}
+  songs = [];
+  if(granted){ try{ songs = JSON.parse(N.getSongs()); }catch(e){ songs = []; } }
+  render();
+}
+function visible(){
+  var t = q.trim().toLowerCase();
+  return songs.filter(function(s){
+    if(view === 'fav' && !favs[s.id]) return false;
+    if(hideShort && s.dur > 0 && s.dur < 60000) return false;
+    if(t && (s.title + ' ' + s.artist).toLowerCase().indexOf(t) < 0) return false;
+    return true;
+  });
+}
+function heartSvg(on){
+  return '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="' + HEART + '" fill="' + (on ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+}
+function render(){
+  shown = visible();
+  var n = songs.length, nf = songs.filter(function(s){ return favs[s.id]; }).length;
+  $('#count').textContent = n + (n === 1 ? ' canción' : ' canciones') + (n ? ' · ' + nf + ' favoritas' : '');
+  var ul = $('#list');
+  if(!shown.length){
+    var b, sp, btn = '';
+    if(!granted){ b = 'Falta el permiso de audio'; sp = 'Dale permiso a la app para que aparezca toda la música guardada en tu celular.'; btn = '<button class="add" id="grant">Dar permiso</button>'; }
+    else if(!n){ b = 'No encontré audios'; sp = 'Cuando descargues música en tu celular, toca Actualizar.'; }
+    else if(q.trim()){ b = 'Sin resultados'; sp = 'Ninguna canción coincide con tu búsqueda.'; }
+    else if(view === 'fav'){ b = 'Aún no tienes favoritas'; sp = 'Toca el corazón de una canción para guardarla aquí.'; }
+    else { b = 'Nada que mostrar'; sp = 'Todos tus audios duran menos de un minuto. Desactiva Ocultar audios cortos.'; }
+    ul.innerHTML = '<li class="empty"><b>' + b + '</b><span>' + sp + '</span>' + btn + '</li>';
+    return;
+  }
+  var html = [];
+  for(var i = 0; i < shown.length; i++){
+    var s = shown[i], on = s.id === st.id, f = !!favs[s.id];
+    html.push('<li class="row' + (on ? ' on' : '') + (on && st.playing ? ' playing' : '') + '" data-row="' + s.id + '">' +
+      '<button class="song" data-play="' + i + '"><span class="num"><span class="n">' + (i + 1) + '</span><span class="eq"><i></i><i></i><i></i></span></span>' +
+      '<span class="info"><span class="title">' + esc(s.title) + '</span><span class="artist">' + esc(s.artist || 'Artista desconocido') + '</span></span>' +
+      '<span class="dur">' + (s.dur ? fmt(s.dur) : '') + '</span></button>' +
+      '<button class="icon' + (f ? ' fav' : '') + '" data-fav="' + s.id + '" aria-pressed="' + f + '" aria-label="' + (f ? 'Quitar de favoritas' : 'Agregar a favoritas') + '">' + heartSvg(f) + '</button></li>');
+  }
+  ul.innerHTML = html.join('');
+}
+function markCurrent(){
+  var old = document.querySelectorAll('.row.on');
+  for(var i = 0; i < old.length; i++) old[i].classList.remove('on', 'playing');
+  if(st.id < 0) return;
+  var r = document.querySelector('[data-row="' + st.id + '"]');
+  if(r){ r.classList.add('on'); if(st.playing) r.classList.add('playing'); }
+}
+function renderPlayer(){
+  var has = st.id >= 0;
+  $('#np-title').textContent = has ? (st.title || 'Sin título') : 'Nada sonando';
+  $('#np-artist').textContent = has ? (st.artist || 'Artista desconocido') : 'Elige una canción de la lista';
+  var f = has && !!favs[st.id], fb = $('#np-fav');
+  fb.classList.toggle('fav', f);
+  fb.setAttribute('aria-pressed', f);
+  fb.setAttribute('aria-label', f ? 'Quitar de favoritas' : 'Agregar a favoritas');
+  $('#np-heart').setAttribute('fill', f ? 'currentColor' : 'none');
+  $('#play-ico').setAttribute('d', st.playing ? ICO_PAUSE : ICO_PLAY);
+  $('#play').setAttribute('aria-label', st.playing ? 'Pausar' : 'Reproducir');
+  $('#shuffle').setAttribute('aria-pressed', shuffle);
+  $('#repeat').setAttribute('aria-pressed', repeat !== 0);
+  $('#repeat').setAttribute('aria-label', repeat === 2 ? 'Repetir: una canción' : repeat === 1 ? 'Repetir: todas' : 'Repetir: apagado');
+  $('#repeat-badge').textContent = repeat === 2 ? '1' : '';
+  if(!dragging){
+    var p = st.dur > 0 ? Math.min(1, st.pos / st.dur) : 0, seek = $('#seek');
+    seek.value = Math.round(p * 1000);
+    seek.style.setProperty('--p', (p * 100) + '%');
+    $('#t-cur').textContent = fmt(st.pos);
+  }
+  $('#t-dur').textContent = fmt(st.dur);
+}
+var lastId = -2, lastPlaying = null;
+function sync(){
+  try{ var s = JSON.parse(N.getState()); if(s && typeof s.id === 'number') st = s; }catch(e){}
+  if(st.id !== lastId || st.playing !== lastPlaying){ lastId = st.id; lastPlaying = st.playing; markCurrent(); }
+  renderPlayer();
+}
+function toggleFav(id){
+  if(favs[id]) delete favs[id]; else favs[id] = true;
+  savePrefs();
+  if(view === 'fav') render();
+  else {
+    var b = document.querySelector('[data-fav="' + id + '"]'), f = !!favs[id];
+    if(b){ b.classList.toggle('fav', f); b.setAttribute('aria-pressed', f); b.innerHTML = heartSvg(f); }
+    var n = songs.length, nf = songs.filter(function(s){ return favs[s.id]; }).length;
+    $('#count').textContent = n + (n === 1 ? ' canción' : ' canciones') + (n ? ' · ' + nf + ' favoritas' : '');
+  }
+  renderPlayer();
+}
+function playFrom(i){
+  if(!shown.length) return;
+  N.setQueue(JSON.stringify(shown.map(function(s){ return s.id; })), i);
+}
+
+$('#reload').addEventListener('click', function(){ loadSongs(); sync(); });
+$('#search').addEventListener('input', function(e){ q = e.target.value; render(); });
+function setView(v){ view = v; $('#tab-all').setAttribute('aria-pressed', v === 'all'); $('#tab-fav').setAttribute('aria-pressed', v === 'fav'); render(); }
+$('#tab-all').addEventListener('click', function(){ setView('all'); });
+$('#tab-fav').addEventListener('click', function(){ setView('fav'); });
+$('#short').addEventListener('click', function(){ hideShort = !hideShort; savePrefs(); $('#short').setAttribute('aria-pressed', hideShort); render(); });
+$('#list').addEventListener('click', function(e){
+  var b = e.target.closest('button');
+  if(!b) return;
+  if(b.id === 'grant'){ N.requestPermission(); return; }
+  if(b.dataset.fav){ toggleFav(Number(b.dataset.fav)); return; }
+  if(b.dataset.play){
+    var i = Number(b.dataset.play), s = shown[i];
+    if(!s) return;
+    if(s.id === st.id) N.toggle(); else playFrom(i);
+  }
+});
+$('#play').addEventListener('click', function(){
+  if(st.id < 0){ if(shown.length) playFrom(shuffle ? Math.floor(Math.random() * shown.length) : 0); }
+  else N.toggle();
+});
+$('#next').addEventListener('click', function(){ N.next(); });
+$('#prev').addEventListener('click', function(){ N.prev(); });
+$('#np-fav').addEventListener('click', function(){ if(st.id >= 0) toggleFav(st.id); });
+$('#shuffle').addEventListener('click', function(){ shuffle = !shuffle; N.setShuffle(shuffle); savePrefs(); renderPlayer(); });
+$('#repeat').addEventListener('click', function(){ repeat = (repeat + 1) % 3; N.setRepeat(repeat); savePrefs(); renderPlayer(); });
+$('#seek').addEventListener('input', function(e){
+  dragging = true;
+  var p = e.target.value / 1000;
+  e.target.style.setProperty('--p', (p * 100) + '%');
+  $('#t-cur').textContent = fmt(p * st.dur);
+});
+$('#seek').addEventListener('change', function(e){
+  if(st.id >= 0 && st.dur > 0) N.seek(Math.round(e.target.value / 1000 * st.dur));
+  dragging = false;
+});
+
+window.onNative = sync;
+window.onPermission = function(){ loadSongs(); sync(); };
+window.onResumeNative = function(){ if(!songs.length) loadSongs(); sync(); };
+
+loadPrefs();
+$('#short').setAttribute('aria-pressed', hideShort);
+try{ N.setShuffle(shuffle); N.setRepeat(repeat); }catch(e){}
+loadSongs();
+sync();
+setInterval(function(){ if(!document.hidden) sync(); }, 500);
+</script>
+</body>
+</html>
